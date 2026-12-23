@@ -1,0 +1,1530 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>tête à tête 面对面中餐厅 - 电子菜单</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & Noto Serif SC -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Serif+SC:wght@600;700;900&display=swap" rel="stylesheet">
+  <!-- Font Awesome for clean icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <!-- Supabase JS v2 CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            serif: ['"Noto Serif SC"', 'Georgia', 'serif'],
+          },
+          colors: {
+            crimson: {
+              50: '#fdf2f2',
+              100: '#fde8e8',
+              600: '#c81e1e',
+              700: '#9b1c1c',
+              800: '#7f1d1d',
+              900: '#5c1414',
+            },
+            gold: {
+              300: '#fcd34d',
+              400: '#fbbf24',
+              500: '#d97706',
+              600: '#b45309',
+            },
+            cream: {
+              50: '#fdfbf7',
+              100: '#f7f3eb',
+              200: '#ede5d5',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* Hide scrollbar for horizontal category pills while keeping scrollability */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    /* Subtle traditional lattice background pattern */
+    .bg-lattice {
+      background-color: #fdfbf7;
+      background-image: radial-gradient(#e5dcc8 0.75px, transparent 0.75px);
+      background-size: 16px 16px;
+    }
+  </style>
+</head>
+<body class="bg-lattice text-slate-800 antialiased selection:bg-crimson-700 selection:text-white pb-24">
+
+  <!-- Top Decorative Accent -->
+  <div class="h-1.5 bg-gradient-to-r from-crimson-900 via-gold-500 to-crimson-900"></div>
+
+  <!-- Header -->
+  <header class="bg-gradient-to-b from-crimson-900 to-crimson-800 text-cream-50 shadow-lg relative overflow-hidden">
+    <!-- Subtle traditional corner ornaments (inline SVG) -->
+    <svg class="absolute top-2 left-2 w-12 h-12 text-gold-400/20 pointer-events-none" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2">
+      <path d="M4 60V12C4 7.58172 7.58172 4 12 4H60M14 50V14H50M24 40V24H40"/>
+    </svg>
+    <svg class="absolute top-2 right-2 w-12 h-12 text-gold-400/20 pointer-events-none transform scale-x-[-1]" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2">
+      <path d="M4 60V12C4 7.58172 7.58172 4 12 4H60M14 50V14H50M24 40V24H40"/>
+    </svg>
+
+    <div class="max-w-5xl mx-auto px-4 py-6 sm:py-8 text-center relative z-10">
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-crimson-950/60 border border-gold-400/30 text-gold-300 text-xs font-medium tracking-widest uppercase mb-2">
+        <span>中式料理</span>
+        <span class="text-gold-500">•</span>
+        <span>传统美味</span>
+      </div>
+      <h1 class="font-serif text-3xl sm:text-5xl font-black tracking-tight text-white drop-shadow-sm">
+        tête à tête <span class="block sm:inline text-gold-300 mt-1 sm:mt-0">面对面中餐厅</span>
+      </h1>
+      <p class="mt-2 text-xs sm:text-sm text-cream-200/90 tracking-wider font-medium">
+        CHINESE RESTAURANT &middot; Authentic Chinese Cuisine &middot; Traditional Flavors
+      </p>
+    </div>
+  </header>
+
+  <!-- Sync & Room Collaboration Bar -->
+  <div id="syncBanner" class="bg-slate-900 text-slate-100 border-b border-slate-700/80">
+    <div class="max-w-5xl mx-auto px-4 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+      <!-- Status indicator + Room ID -->
+      <div class="flex items-center gap-2.5 flex-wrap">
+        <button id="openSettingsBtn" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-800 hover:bg-slate-700 border border-slate-600 transition cursor-pointer">
+          <span id="syncStatusDot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+          <span id="syncStatusText" class="font-medium">本地单机模式</span>
+        </button>
+
+        <div class="inline-flex items-center gap-1.5 text-slate-300">
+          <i class="fa-solid fa-users text-gold-400 text-[11px]"></i>
+          <span>桌号/房间:</span>
+          <strong id="roomIdBadge" class="font-mono text-gold-300 bg-slate-800 px-2 py-0.5 rounded border border-slate-700">----</strong>
+        </div>
+      </div>
+
+      <!-- Room Actions -->
+      <div class="flex items-center gap-1.5">
+        <button id="switchRoomBtn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 transition cursor-pointer">
+          <i class="fa-solid fa-right-left text-[10px]"></i>
+          <span>切换饭局</span>
+        </button>
+        <button id="copyInviteBtn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-crimson-700 hover:bg-crimson-600 text-white font-semibold transition cursor-pointer">
+          <i class="fa-solid fa-link text-[10px]"></i>
+          <span>复制邀请链接</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sticky Search & Category Bar -->
+  <div class="sticky top-0 z-30 bg-cream-50/95 backdrop-blur-md border-b border-cream-200 shadow-sm">
+    <div class="max-w-5xl mx-auto px-4 pt-3 pb-2.5 space-y-2.5">
+      
+      <!-- Search Input + Quick Toggles -->
+      <div class="flex flex-col sm:flex-row gap-2">
+        <div class="relative flex-1">
+          <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+            <i class="fa-solid fa-magnifying-glass text-sm"></i>
+          </div>
+          <input
+            type="text"
+            id="searchInput"
+            placeholder="搜索编号 (如 E1)、中文菜名 (锅包肉) 或英文 (Kung Pao)..."
+            class="w-full pl-10 pr-10 py-2.5 bg-white border border-slate-300 rounded-xl text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-crimson-700 focus:border-crimson-700 transition shadow-xs"
+          />
+          <button
+            id="clearSearchBtn"
+            type="button"
+            aria-label="清空搜索"
+            class="hidden absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-crimson-700 transition"
+          >
+            <i class="fa-solid fa-circle-xmark text-base"></i>
+          </button>
+        </div>
+
+        <!-- Quick Action Pills -->
+        <div class="flex items-center gap-2 shrink-0">
+          <button
+            id="recFilterBtn"
+            type="button"
+            class="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold border transition cursor-pointer bg-white text-crimson-800 border-crimson-200 hover:bg-crimson-50"
+          >
+            <i class="fa-solid fa-star text-gold-500"></i>
+            <span>店长推荐</span>
+          </button>
+          <button
+            id="allergenToggleBtn"
+            type="button"
+            class="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-medium border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 transition cursor-pointer"
+          >
+            <i class="fa-solid fa-wheat-awn-circle-exclamation text-amber-600"></i>
+            <span>过敏原说明</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Collapsible Allergen Quick Bar (Hidden by default) -->
+      <div id="allergenQuickPanel" class="hidden bg-amber-50/90 border border-amber-200 rounded-xl p-3 text-xs text-slate-700">
+        <div class="flex items-center justify-between mb-2">
+          <span class="font-bold text-amber-900"><i class="fa-solid fa-circle-info mr-1"></i>过敏原图例 (Allergens Legend)</span>
+          <button id="closeAllergenPanel" class="text-amber-800 hover:text-amber-950 font-medium">收起</button>
+        </div>
+        <div id="allergenLegendTop" class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-1.5"></div>
+      </div>
+
+      <!-- Horizontal Scrollable Category Tabs -->
+      <div id="categoryTabs" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
+        <!-- Injected via JS -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Content -->
+  <main class="max-w-5xl mx-auto px-4 pt-4">
+    <!-- Status / Result Counter -->
+    <div class="flex items-center justify-between mb-4 text-xs sm:text-sm text-slate-500">
+      <div id="resultStatus">正在加载全部菜品...</div>
+      <button id="resetAllFiltersBtn" class="hidden text-crimson-700 font-semibold hover:underline">
+        重置所有筛选
+      </button>
+    </div>
+
+    <!-- Menu Container -->
+    <div id="menuContainer" class="space-y-8">
+      <!-- Category sections and cards injected via JS -->
+    </div>
+
+    <!-- Empty State -->
+    <div id="emptyState" class="hidden text-center py-16 px-4 bg-white rounded-2xl border border-cream-200 shadow-xs">
+      <div class="w-16 h-16 mx-auto mb-4 rounded-full bg-crimson-50 text-crimson-700 flex items-center justify-center text-2xl">
+        <i class="fa-solid fa-utensils"></i>
+      </div>
+      <h3 class="text-lg font-bold text-slate-800">未找到匹配的菜品</h3>
+      <p class="text-sm text-slate-500 mt-1 max-w-md mx-auto">
+        请尝试更换搜索关键词（例如输入编号“A1”、中文“牛肉”或英文“Chicken”），或清除当前筛选条件。
+      </p>
+      <button id="emptyResetBtn" class="mt-4 px-5 py-2.5 bg-crimson-700 text-white text-sm font-semibold rounded-xl hover:bg-crimson-800 transition shadow-xs">
+        查看全部菜单
+      </button>
+    </div>
+  </main>
+
+  <!-- Footer with Complete Allergens Legend -->
+  <footer class="max-w-5xl mx-auto px-4 mt-12 pt-8 border-t border-cream-200">
+    <div class="bg-white rounded-2xl p-5 sm:p-6 border border-cream-200 shadow-xs">
+      <h2 class="font-serif text-base sm:text-lg font-bold text-crimson-900 flex items-center gap-2 mb-3">
+        <i class="fa-solid fa-shield-halved text-gold-500"></i>
+        <span>过敏原国际标准 / Allergens</span>
+      </h2>
+      <div id="allergenLegendFooter" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2.5 text-xs">
+        <!-- Populated via JS -->
+      </div>
+      <div class="mt-6 pt-4 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-400 gap-2">
+        <span>tête à tête 面对面中餐厅 &middot; Bon appétit !</span>
+        <span>价格以欧元 (€) 计价 · 如有特殊饮食需求请告知服务员</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Floating Order List Bar (Bottom) -->
+  <div id="orderBar" class="fixed bottom-4 left-4 right-4 z-40 max-w-2xl mx-auto transition-all duration-300 translate-y-28 opacity-0 pointer-events-none">
+    <div class="bg-slate-900/95 backdrop-blur-md text-white rounded-2xl p-3 sm:px-5 shadow-2xl border border-slate-700/80 flex items-center justify-between gap-3">
+      <button id="openOrderDrawerBtn" class="flex items-center gap-3 text-left flex-1 cursor-pointer">
+        <div class="relative bg-crimson-600 text-white w-10 h-10 rounded-xl flex items-center justify-center shadow-inner shrink-0">
+          <i class="fa-solid fa-bowl-rice text-base"></i>
+          <span id="orderBadgeCount" class="absolute -top-1.5 -right-1.5 bg-gold-400 text-slate-950 text-[11px] font-extrabold w-5 h-5 rounded-full flex items-center justify-center shadow">0</span>
+        </div>
+        <div>
+          <div class="text-xs text-slate-300 font-medium">已选点菜清单 (Order List)</div>
+          <div class="text-base sm:text-lg font-bold text-white leading-tight">
+            预估总计: <span id="orderTotalPrice" class="text-gold-400">0.00€</span>
+          </div>
+        </div>
+      </button>
+      <button id="viewOrderBtn" class="px-4 py-2.5 bg-crimson-600 hover:bg-crimson-500 text-white text-xs sm:text-sm font-semibold rounded-xl transition shrink-0 cursor-pointer">
+        查看清单
+      </button>
+    </div>
+  </div>
+
+  <!-- Order List Modal / Drawer -->
+  <div id="orderModal" class="fixed inset-0 z-50 hidden">
+    <!-- Backdrop -->
+    <div id="orderModalBackdrop" class="fixed inset-0 bg-slate-950/60 backdrop-blur-xs transition-opacity"></div>
+    
+    <!-- Drawer Content -->
+    <div class="fixed inset-x-0 bottom-0 sm:inset-auto sm:top-1/2 sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 w-full sm:max-w-lg bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl border border-slate-200 flex flex-col max-h-[85vh] z-10">
+      <!-- Modal Header -->
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <div>
+          <h3 class="font-serif text-lg font-bold text-slate-900">点菜清单 / My Order List</h3>
+          <p class="text-xs text-slate-500">方便向服务员点餐或核对菜品编号</p>
+        </div>
+        <button id="closeOrderModalBtn" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 hover:text-slate-800 flex items-center justify-center transition">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <!-- Order Items List -->
+      <div id="orderItemsContainer" class="p-5 overflow-y-auto flex-1 space-y-3">
+        <!-- Populated via JS -->
+      </div>
+
+      <!-- Modal Footer -->
+      <div class="p-4 sm:p-5 bg-slate-50 border-t border-slate-200 rounded-b-none sm:rounded-b-2xl space-y-3">
+        <div class="flex items-center justify-between text-sm">
+          <span class="text-slate-600 font-medium">菜品总数: <strong id="modalItemCount" class="text-slate-900">0</strong> 份</span>
+          <span class="text-base font-bold text-slate-900">预估合计: <span id="modalTotalAmount" class="text-crimson-700 text-lg">0.00€</span></span>
+        </div>
+        <p id="variablePriceNote" class="hidden text-[11px] text-amber-700 bg-amber-50 px-2.5 py-1.5 rounded-lg border border-amber-200">
+          * 注：部分菜品为双规格价格（如 18/28€）或时价（-），总价按起步价估算。
+        </p>
+        <div class="flex gap-2.5">
+          <button id="clearOrderBtn" class="px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-600 hover:bg-slate-100 text-xs sm:text-sm font-semibold transition">
+            清空清单
+          </button>
+          <button id="copyOrderBtn" class="flex-1 px-4 py-2.5 rounded-xl bg-crimson-700 hover:bg-crimson-800 text-white text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-2 shadow-xs">
+            <i class="fa-regular fa-copy"></i>
+            <span>复制点菜清单</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification (Replaces alert) -->
+  <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white text-xs sm:text-sm font-medium px-4 py-2.5 rounded-full shadow-lg opacity-0 pointer-events-none transition-all duration-300 flex items-center gap-2">
+    <i id="toastIcon" class="fa-solid fa-circle-check text-emerald-400"></i>
+    <span id="toastMessage">已复制到剪贴板</span>
+  </div>
+
+  <!-- Supabase Settings & SQL Setup Modal -->
+  <div id="settingsModal" class="fixed inset-0 z-50 hidden">
+    <div id="settingsBackdrop" class="fixed inset-0 bg-slate-950/60 backdrop-blur-xs"></div>
+    <div class="fixed inset-x-3 top-1/2 -translate-y-1/2 sm:inset-auto sm:top-1/2 sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 sm:w-full sm:max-w-lg bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col max-h-[88vh] z-10 overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+        <div>
+          <h3 class="font-serif text-base sm:text-lg font-bold text-slate-900">多人实时同步设置</h3>
+          <p class="text-xs text-slate-500">接入 Supabase 实现多端同步、原子防并发覆盖</p>
+        </div>
+        <button id="closeSettingsBtn" type="button" class="w-8 h-8 rounded-full bg-white border border-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center cursor-pointer">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div class="p-5 overflow-y-auto space-y-4 text-xs sm:text-sm">
+        <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs leading-relaxed">
+          <i class="fa-solid fa-circle-info mr-1"></i>
+          未配置时自动运行在<strong>本地单机模式</strong>。配置后将保存在浏览器 localStorage 中，无需重新部署即可体验实时同步。
+        </div>
+
+        <div class="space-y-3">
+          <div>
+            <label for="supabaseKeyInput" class="block text-xs font-semibold text-slate-700 mb-1">Supabase Publishable Key (或旧版 Anon Key)</label>
+            <input id="supabaseKeyInput" type="text" placeholder="sb_publishable_... 或 eyJhbGciOiJIUzI1NiIs..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-crimson-700" />
+          </div>
+          <div>
+            <label for="supabaseKeyInput" class="block text-xs font-semibold text-slate-700 mb-1">Supabase Anon Public Key</label>
+            <input id="supabaseKeyInput" type="text" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-crimson-700" />
+          </div>
+          <div class="flex gap-2">
+            <button id="saveSupabaseBtn" type="button" class="flex-1 px-4 py-2 rounded-xl bg-crimson-700 hover:bg-crimson-800 text-white font-semibold text-xs sm:text-sm transition cursor-pointer">
+              保存并连接同步
+            </button>
+            <button id="clearSupabaseBtn" type="button" class="px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-600 font-semibold text-xs sm:text-sm transition cursor-pointer">
+              切回本地
+            </button>
+          </div>
+        </div>
+
+        <div class="pt-3 border-t border-slate-200">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-bold text-slate-800">建表与并发原子函数 SQL</span>
+            <button id="copySqlBtn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium cursor-pointer">
+              <i class="fa-regular fa-copy"></i>
+              <span>一键复制 SQL</span>
+            </button>
+          </div>
+          <pre id="sqlPreview" class="bg-slate-900 text-emerald-300 p-3 rounded-xl text-[11px] font-mono overflow-x-auto leading-relaxed max-h-40"></pre>
+          <p class="text-[11px] text-slate-500 mt-1.5">在 Supabase 控制台 → SQL Editor 中粘贴执行即可完成初始化。</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Switch / Create Room Modal -->
+  <div id="roomModal" class="fixed inset-0 z-50 hidden">
+    <div id="roomBackdrop" class="fixed inset-0 bg-slate-950/60 backdrop-blur-xs"></div>
+    <div class="fixed inset-x-4 top-1/2 -translate-y-1/2 sm:inset-auto sm:top-1/2 sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 sm:w-full sm:max-w-sm bg-white rounded-2xl shadow-2xl border border-slate-200 p-5 z-10 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-serif text-base font-bold text-slate-900">创建 / 切换饭局房间</h3>
+        <button id="closeRoomBtn" type="button" class="w-7 h-7 rounded-full bg-slate-100 text-slate-500 hover:text-slate-800 flex items-center justify-center cursor-pointer">
+          <i class="fa-solid fa-xmark text-xs"></i>
+        </button>
+      </div>
+      <p class="text-xs text-slate-500">输入相同的桌号或房间码，即可与朋友实时共享同一份点菜清单。</p>
+      <input id="customRoomInput" type="text" maxlength="20" placeholder="例如：888 或 desk-a" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 font-mono text-sm focus:outline-none focus:ring-2 focus:ring-crimson-700" />
+      <div class="flex gap-2">
+        <button id="randomRoomBtn" type="button" class="px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold cursor-pointer">
+          随机生成
+        </button>
+        <button id="confirmRoomBtn" type="button" class="flex-1 px-4 py-2.5 rounded-xl bg-crimson-700 hover:bg-crimson-800 text-white text-xs sm:text-sm font-semibold cursor-pointer">
+          进入该房间
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Clear Order Secondary Confirmation Modal -->
+  <div id="confirmClearModal" class="fixed inset-0 z-50 hidden">
+    <div id="confirmClearBackdrop" class="fixed inset-0 bg-slate-950/60 backdrop-blur-xs"></div>
+    <div class="fixed inset-x-4 top-1/2 -translate-y-1/2 sm:inset-auto sm:top-1/2 sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 sm:w-full sm:max-w-sm bg-white rounded-2xl shadow-2xl border border-slate-200 p-5 z-10 space-y-4">
+      <div class="flex items-start gap-3">
+        <div class="w-10 h-10 rounded-full bg-crimson-50 text-crimson-700 flex items-center justify-center shrink-0">
+          <i class="fa-solid fa-triangle-exclamation text-lg"></i>
+        </div>
+        <div>
+          <h3 class="font-bold text-base text-slate-900">确认清空当前桌清单？</h3>
+          <p class="text-xs text-slate-500 mt-1">此操作将把房间 <strong id="confirmClearRoomLabel" class="font-mono text-slate-800"></strong> 内的所有已点菜品数量归零，并同步给同桌所有设备。</p>
+        </div>
+      </div>
+      <div class="flex gap-2 justify-end">
+        <button id="cancelClearBtn" type="button" class="px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-semibold cursor-pointer">
+          取消
+        </button>
+        <button id="confirmClearBtn" type="button" class="px-4 py-2 rounded-xl bg-crimson-700 hover:bg-crimson-800 text-white text-xs sm:text-sm font-semibold cursor-pointer">
+          确定清空
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ==========================================
+    // 0. SUPABASE REALTIME CONFIG (PRE-RESERVED)
+    // ==========================================
+    // 可直接在此填入您的 Supabase 项目凭证，或留空并在网页顶栏“本地单机模式”弹窗内动态配置
+    const SUPABASE_CONFIG = {
+      url: 'https://gdfugwgtdxzwecpnilam.supabase.co',      // 例如: 'https://your-project.supabase.co'
+      anonKey: 'sb_publishable_7XNimQJM0xsZw4-K14k51Q_cvOpSV2a'   // 填入 Publishable Key (sb_publishable_...) 或旧版 anon key
+    };
+
+    const STORAGE_KEYS = {
+      sbUrl: 'tete_sb_url',
+      sbKey: 'tete_sb_key',
+      localCartPrefix: 'tete_local_cart_'
+    };
+
+    const SETUP_SQL = `-- 1. 订单明细表：每个房间每道菜占一行
+create table if not exists room_items (
+  room_id text not null,
+  dish_id text not null,
+  quantity int not null default 0 check (quantity >= 0),
+  updated_at timestamptz not null default now(),
+  primary key (room_id, dish_id)
+);
+
+-- 2. 开启 Realtime 实时推送
+alter publication supabase_realtime add table room_items;
+
+-- 3. 原子增减函数（彻底解决多人并发覆盖问题）
+create or replace function adjust_dish_qty(
+  p_room_id text,
+  p_dish_id text,
+  p_delta int
+)
+returns int
+language plpgsql
+as $$
+declare
+  v_new_qty int;
+begin
+  insert into room_items (room_id, dish_id, quantity, updated_at)
+  values (p_room_id, p_dish_id, greatest(0, p_delta), now())
+  on conflict (room_id, dish_id)
+  do update set
+    quantity = greatest(0, room_items.quantity + p_delta),
+    updated_at = now()
+  returning quantity into v_new_qty;
+
+  if v_new_qty = 0 then
+    delete from room_items where room_id = p_room_id and dish_id = p_dish_id;
+  end if;
+
+  return v_new_qty;
+end;
+$$;
+
+-- 4. 可选：清空当前房间全部菜品
+create or replace function clear_room_items(p_room_id text)
+returns void
+language sql
+as $$
+  delete from room_items where room_id = p_room_id;
+$$;`;
+
+    // ==========================================
+    // 1. ALLERGEN DEFINITIONS & COLOR BADGES
+    // ==========================================
+    const ALLERGENS = [
+      { key: 'Gluten', zh: '麸质', en: 'Gluten', icon: '🌾', badgeClass: 'bg-amber-100 text-amber-900 border-amber-200' },
+      { key: 'Crustaceans', zh: '甲壳类', en: 'Crustaceans', icon: '🦐', badgeClass: 'bg-orange-100 text-orange-900 border-orange-200' },
+      { key: 'Eggs', zh: '鸡蛋', en: 'Eggs', icon: '🥚', badgeClass: 'bg-yellow-100 text-yellow-900 border-yellow-200' },
+      { key: 'Fish', zh: '鱼类', en: 'Fish', icon: '🐟', badgeClass: 'bg-sky-100 text-sky-900 border-sky-200' },
+      { key: 'Peanuts', zh: '花生', en: 'Peanuts', icon: '🥜', badgeClass: 'bg-stone-200 text-stone-800 border-stone-300' },
+      { key: 'Soybeans', zh: '大豆', en: 'Soybeans', icon: '🫘', badgeClass: 'bg-emerald-100 text-emerald-900 border-emerald-200' },
+      { key: 'Milk', zh: '牛奶', en: 'Milk', icon: '🥛', badgeClass: 'bg-blue-100 text-blue-900 border-blue-200' },
+      { key: 'Nuts', zh: '坚果', en: 'Nuts', icon: '🌰', badgeClass: 'bg-amber-200/70 text-amber-950 border-amber-300' },
+      { key: 'Celery', zh: '芹菜', en: 'Celery', icon: '🥬', badgeClass: 'bg-lime-100 text-lime-900 border-lime-200' },
+      { key: 'Mustard', zh: '芥末', en: 'Mustard', icon: '🟡', badgeClass: 'bg-yellow-200/70 text-yellow-950 border-yellow-300' },
+      { key: 'Sesame', zh: '芝麻', en: 'Sesame', icon: '🌱', badgeClass: 'bg-teal-100 text-teal-900 border-teal-200' },
+      { key: 'Sulphites', zh: '二氧化硫', en: 'Sulphites', icon: '🧪', badgeClass: 'bg-purple-100 text-purple-900 border-purple-200' }
+    ];
+
+    const ALLERGEN_MAP = {};
+    ALLERGENS.forEach(a => { ALLERGEN_MAP[a.key.toLowerCase()] = a; });
+
+    function getAllergenInfo(rawName) {
+      const normalized = rawName.trim().toLowerCase();
+      if (normalized.includes('fish') || normalized.includes('molluscs')) {
+        return { ...ALLERGEN_MAP['fish'], labelZh: rawName.includes('Molluscs') ? '鱼类/软体' : '鱼类', labelEn: rawName };
+      }
+      const found = ALLERGEN_MAP[normalized];
+      if (found) {
+        return { ...found, labelZh: found.zh, labelEn: found.en };
+      }
+      return { icon: '⚠️', labelZh: rawName, labelEn: rawName, badgeClass: 'bg-slate-100 text-slate-700 border-slate-200' };
+    }
+
+    // ==========================================
+    // 2. MENU DATA (CATEGORIES & DISHES)
+    // ==========================================
+    const CATEGORIES = [
+      { id: 'ALL', code: '', zh: '全部', en: 'ALL', accent: 'bg-slate-800' },
+      { id: 'REC', code: '★', zh: '推荐菜', en: 'RECOMMENDATIONS', accent: 'bg-crimson-800' },
+      { id: 'A', code: 'A', zh: '凉菜', en: 'COLD APPETIZERS', accent: 'bg-sky-700' },
+      { id: 'B', code: 'B', zh: '油炸美食', en: 'FRIED FOOD', accent: 'bg-amber-600' },
+      { id: 'C', code: 'C', zh: '汤', en: 'SOUPS', accent: 'bg-rose-700' },
+      { id: 'D', code: 'D', zh: '盖浇饭', en: 'RICE TOPPED WITH SAUCE', accent: 'bg-emerald-700' },
+      { id: 'E', code: 'E', zh: '猪肉类', en: 'PORK', accent: 'bg-pink-700' },
+      { id: 'F', code: 'F', zh: '牛肉类', en: 'BEEF', accent: 'bg-indigo-700' },
+      { id: 'G', code: 'G', zh: '羊肉类', en: 'LAMB', accent: 'bg-teal-700' },
+      { id: 'H', code: 'H', zh: '鸡鸭类', en: 'CHICKEN & DUCK', accent: 'bg-blue-700' },
+      { id: 'I', code: 'I', zh: '鱼类', en: 'FISH', accent: 'bg-cyan-700' },
+      { id: 'J', code: 'J', zh: '虾类', en: 'SHRIMP', accent: 'bg-purple-700' },
+      { id: 'L', code: 'L', zh: '干锅', en: 'WOK DRY', accent: 'bg-orange-700' },
+      { id: 'M', code: 'M', zh: '素菜', en: 'VEGETARIAN DISHES', accent: 'bg-green-700' },
+      { id: 'N', code: 'N', zh: '炒面', en: 'STIR-FRIED NOODLES', accent: 'bg-amber-700' },
+      { id: 'O', code: 'O', zh: '汤面', en: 'NOODLES IN SOUP', accent: 'bg-sky-800' },
+      { id: 'P', code: 'P', zh: '越南拌米线', en: 'BO BUN', accent: 'bg-violet-700' },
+      { id: 'Q', code: 'Q', zh: '米饭', en: 'RICE & FRIED RICE', accent: 'bg-emerald-800' },
+      { id: 'R', code: 'R', zh: '风味小吃', en: 'SPECIALTIES & SNACKS', accent: 'bg-rose-800' }
+    ];
+
+    const RECOMMENDED_ORDER = ['A9', 'A6', 'E1', 'E10', 'F8', 'G3', 'G4', 'C3', 'E11', 'I4'];
+
+    const MENU_ITEMS = [
+      // A - 凉菜
+      { code: 'A1', cat: 'A', zh: '红油百叶', en: 'Spicy beef tripe with chili oil', price: '9€', numPrice: 9, allergens: ['Soybeans', 'Sesame'] },
+      { code: 'A2', cat: 'A', zh: '夫妻肺片', en: 'Beef & offal in Sichuan style', price: '11.8€', numPrice: 11.8, allergens: ['Peanuts', 'Soybeans', 'Sesame'] },
+      { code: 'A3', cat: 'A', zh: '麻辣牛肉', en: 'Spicy beef', price: '11.8€', numPrice: 11.8, allergens: ['Soybeans', 'Sesame'] },
+      { code: 'A4', cat: 'A', zh: '酱牛肉', en: 'Braised beef in soy sauce', price: '11.8€', numPrice: 11.8, allergens: ['Soybeans', 'Gluten'] },
+      { code: 'A5', cat: 'A', zh: '口水鸡', en: 'Chilled chicken with spicy sauce', price: '9.8€', numPrice: 9.8, allergens: ['Peanuts', 'Soybeans', 'Sesame'] },
+      { code: 'A6', cat: 'A', zh: '东北拉皮', en: 'Dongbei style potato starch noodles', price: '12.8€', numPrice: 12.8, rec: true, allergens: ['Gluten', 'Soybeans', 'Sesame'] },
+      { code: 'A7', cat: 'A', zh: '红油猪耳', en: 'Pig ears with chili oil', price: '8.8€', numPrice: 8.8, allergens: ['Soybeans', 'Sesame'] },
+      { code: 'A8', cat: 'A', zh: '酱香猪肚', en: 'Braised pork stomach', price: '8.8€', numPrice: 8.8, allergens: ['Soybeans', 'Gluten'] },
+      { code: 'A9', cat: 'A', zh: '无敌下酒菜卤肉拼盘蘸酱菜', en: 'Assortment of braised meats & vegetables', price: '18/28€', numPrice: 18, rec: true, allergens: ['Soybeans', 'Gluten'] },
+      { code: 'A10', cat: 'A', zh: '葱油豆皮', en: 'Dried tofu with scallion oil', price: '8.8€', numPrice: 8.8, allergens: ['Soybeans'] },
+      { code: 'A11', cat: 'A', zh: '蒜香青瓜', en: 'Cucumber with garlic', price: '8.8€', numPrice: 8.8, allergens: ['Soybeans', 'Sesame'] },
+      { code: 'A12', cat: 'A', zh: '蘸酱菜', en: 'Fresh vegetables with house sauce', price: '10€', numPrice: 10, allergens: ['Soybeans', 'Gluten'] },
+      { code: 'A13', cat: 'A', zh: '腌萝卜条', en: 'Marinated radish', price: '8€', numPrice: 8, allergens: ['Soybeans'] },
+
+      // B - 油炸美食
+      { code: 'B1', cat: 'B', zh: '混炸拼盘', en: 'Assorted fried platter (10 pcs)', price: '15€', numPrice: 15, allergens: ['Gluten', 'Crustaceans', 'Eggs'] },
+      { code: 'B2', cat: 'B', zh: '炸鸡春卷', en: 'Chicken spring rolls (4 pcs)', price: '6€', numPrice: 6, allergens: ['Gluten', 'Soybeans'] },
+      { code: 'B3', cat: 'B', zh: '炸虾春卷', en: 'Shrimp spring rolls (4 pcs)', price: '6€', numPrice: 6, allergens: ['Gluten', 'Crustaceans'] },
+      { code: 'B4', cat: 'B', zh: '煎饺', en: 'Pan-fried dumplings (6 pcs)', price: '8€', numPrice: 8, allergens: ['Gluten', 'Soybeans'] },
+      { code: 'B5', cat: 'B', zh: '炸鸡翅', en: 'Fried chicken wings', price: '8€', numPrice: 8, allergens: ['Gluten'] },
+      { code: 'B6', cat: 'B', zh: '炸鸡排', en: 'Fried chicken cutlet', price: '9.8€', numPrice: 9.8, allergens: ['Gluten', 'Eggs'] },
+      { code: 'B7', cat: 'B', zh: '炸虾条', en: 'Fried shrimp sticks (5 pcs)', price: '7€', numPrice: 7, allergens: ['Gluten', 'Crustaceans'] },
+
+      // C - 汤
+      { code: 'C1', cat: 'C', zh: '酸辣汤', en: 'Hot & sour soup', price: '8€', numPrice: 8, allergens: ['Eggs', 'Soybeans', 'Sesame'] },
+      { code: 'C2', cat: 'C', zh: '西红柿蛋汤', en: 'Tomato & egg soup', price: '8.8€', numPrice: 8.8, allergens: ['Eggs', 'Sesame'] },
+      { code: 'C3', cat: 'C', zh: '羊杂汤', en: 'Lamb offal soup', price: '13/25€', numPrice: 13, rec: true, allergens: ['Celery'] },
+      { code: 'C4', cat: 'C', zh: '羊肉汤', en: 'Lamb soup', price: '13/25€', numPrice: 13, allergens: ['Celery'] },
+      { code: 'C5', cat: 'C', zh: '白菜白肉炖豆腐', en: 'Pork, Chinese cabbage & tofu stew', price: '18.8€', numPrice: 18.8, allergens: ['Soybeans'] },
+      { code: 'C6', cat: 'C', zh: '猪肚鸡汤', en: 'Chicken & pork stomach soup', price: '18.8€', numPrice: 18.8, allergens: [] },
+
+      // D - 盖浇饭
+      { code: 'D1', cat: 'D', zh: '牛肉盖饭', en: 'Beef with rice', price: '-', numPrice: 0, allergens: ['Soybeans', 'Gluten'] },
+      { code: 'D2', cat: 'D', zh: '红烧肉盖饭', en: 'Braised pork with rice', price: '-', numPrice: 0, allergens: ['Soybeans', 'Gluten'] },
+      { code: 'D3', cat: 'D', zh: '咖喱鸡盖饭', en: 'Chicken curry with rice', price: '-', numPrice: 0, allergens: ['Gluten'] },
+      { code: 'D4', cat: 'D', zh: '鸡排盖饭', en: 'Chicken cutlet with rice', price: '-', numPrice: 0, allergens: ['Gluten', 'Eggs'] },
+      { code: 'D5', cat: 'D', zh: '全素盖饭', en: 'Vegetarian with rice', price: '-', numPrice: 0, allergens: ['Soybeans'] },
+
+      // E - 猪肉类
+      { code: 'E1', cat: 'E', zh: '锅包肉', en: 'Sweet & sour crispy pork', price: '18.8€', numPrice: 18.8, rec: true, allergens: ['Gluten', 'Eggs'] },
+      { code: 'E2', cat: 'E', zh: '溜肉段', en: 'Stir-fried pork with soy sauce', price: '12.8€', numPrice: 12.8, allergens: ['Gluten', 'Soybeans'] },
+      { code: 'E3', cat: 'E', zh: '回锅肉', en: 'Twice cooked pork (Sichuan style)', price: '12.8€', numPrice: 12.8, allergens: ['Soybeans', 'Gluten'] },
+      { code: 'E4', cat: 'E', zh: '梅菜扣肉', en: 'Braised pork with preserved vegetable', price: '15.8€', numPrice: 15.8, allergens: ['Soybeans', 'Gluten'] },
+      { code: 'E5', cat: 'E', zh: '红烧肉', en: 'Braised pork belly', price: '13.8€', numPrice: 13.8, allergens: ['Soybeans', 'Gluten'] },
+      { code: 'E6', cat: 'E', zh: '溜两样', en: 'Stir-fried pork & liver', price: '12.8€', numPrice: 12.8, allergens: ['Soybeans', 'Gluten'] },
+      { code: 'E7', cat: 'E', zh: '冬笋猪肚', en: 'Pork stomach & bamboo shoots', price: '12.8€', numPrice: 12.8, allergens: ['Soybeans'] },
+      { code: 'E8', cat: 'E', zh: '辣爆腰花', en: 'Stir-fried pork kidney with chili', price: '12.8€', numPrice: 12.8, allergens: ['Soybeans'] },
+      { code: 'E9', cat: 'E', zh: '尖椒肥肠', en: 'Pork intestines with chili', price: '12.8€', numPrice: 12.8, allergens: ['Soybeans'] },
+      { code: 'E10', cat: 'E', zh: '扒猪肘', en: 'Braised pork knuckle', price: '18.8€', numPrice: 18.8, rec: true, allergens: ['Soybeans', 'Gluten'] },
+      { code: 'E11', cat: 'E', zh: '清蒸狮子头', en: 'Steamed pork meatballs', price: '14.8€', numPrice: 14.8, rec: true, allergens: ['Eggs', 'Gluten', 'Soybeans'] },
+
+      // F - 牛肉类
+      { code: 'F1', cat: 'F', zh: '黑椒牛肉', en: 'Beef with black pepper', price: '15.8€', numPrice: 15.8, allergens: ['Soybeans', 'Gluten'] },
+      { code: 'F2', cat: 'F', zh: '香菜炒百叶', en: 'Beef tripe with coriander', price: '12€', numPrice: 12, allergens: ['Soybeans'] },
+      { code: 'F3', cat: 'F', zh: '铁板牛肉', en: 'Beef on hot plate', price: '16€', numPrice: 16, allergens: ['Soybeans', 'Gluten'] },
+      { code: 'F4', cat: 'F', zh: '金蒜牛肉', en: 'Beef with crispy garlic', price: '14€', numPrice: 14, allergens: ['Soybeans', 'Gluten'] },
+      { code: 'F5', cat: 'F', zh: '洋葱牛肉', en: 'Beef with onions', price: '12.8€', numPrice: 12.8, allergens: ['Soybeans', 'Gluten'] },
+      { code: 'F6', cat: 'F', zh: '水煮牛肉', en: 'Sichuan boiled beef', price: '24.8€', numPrice: 24.8, allergens: ['Soybeans', 'Sesame'] },
+      { code: 'F7', cat: 'F', zh: '酸汤牛肉', en: 'Sour & spicy beef soup', price: '24.8€', numPrice: 24.8, allergens: ['Soybeans'] },
+      { code: 'F8', cat: 'F', zh: '麻辣冒菜', en: 'Spicy beef Malatang', price: '24.8€', numPrice: 24.8, rec: true, allergens: ['Soybeans', 'Sesame'] },
+
+      // G - 羊肉类
+      { code: 'G1', cat: 'G', zh: '葱爆羊肉', en: 'Stir-fried lamb with scallions', price: '16€', numPrice: 16, allergens: ['Soybeans', 'Gluten'] },
+      { code: 'G2', cat: 'G', zh: '爆炒羊杂', en: 'Stir-fried lamb offal', price: '14.8€', numPrice: 14.8, allergens: ['Soybeans'] },
+      { code: 'G3', cat: 'G', zh: '孜然羊肉', en: 'Lamb with cumin', price: '16€', numPrice: 16, rec: true, allergens: ['Soybeans', 'Sesame'] },
+      { code: 'G4', cat: 'G', zh: '椒盐羊排', en: 'Lamb chops with salt & pepper', price: '25.8€', numPrice: 25.8, rec: true, allergens: ['Gluten'] },
+      { code: 'G5', cat: 'G', zh: '清蒸羊排', en: 'Steamed lamb chops', price: '24.8€', numPrice: 24.8, allergens: ['Soybeans'] },
+
+      // H - 鸡鸭类
+      { code: 'H1', cat: 'H', zh: '油淋鸡', en: 'Chicken with chili oil', price: '11.8€', numPrice: 11.8, allergens: ['Soybeans', 'Gluten', 'Sesame'] },
+      { code: 'H2', cat: 'H', zh: '清炒鸡肉', en: 'Stir-fried chicken (plain)', price: '11.8€', numPrice: 11.8, allergens: ['Soybeans'] },
+      { code: 'H3', cat: 'H', zh: '宫保鸡丁', en: 'Kung Pao chicken', price: '12.8€', numPrice: 12.8, allergens: ['Peanuts', 'Soybeans', 'Gluten'] },
+      { code: 'H4', cat: 'H', zh: '咕咾菠萝鸡', en: 'Sweet & sour chicken with pineapple', price: '13.8€', numPrice: 13.8, allergens: ['Gluten', 'Eggs'] },
+      { code: 'H5', cat: 'H', zh: '辣子鸡', en: 'Spicy crispy chicken', price: '14.8€', numPrice: 14.8, allergens: ['Soybeans', 'Sesame'] },
+      { code: 'H6', cat: 'H', zh: '油淋鸭', en: 'Duck with chili oil', price: '14.8€', numPrice: 14.8, allergens: ['Soybeans', 'Gluten', 'Sesame'] },
+      { code: 'H7', cat: 'H', zh: '冒菜鸭', en: 'Duck Malatang', price: '24.8€', numPrice: 24.8, allergens: ['Soybeans', 'Sesame'] },
+
+      // I - 鱼类
+      { code: 'I1', cat: 'I', zh: '水煮鱼', en: 'Sichuan boiled fish', price: '22€', numPrice: 22, allergens: ['Fish', 'Soybeans', 'Sesame'] },
+      { code: 'I2', cat: 'I', zh: '酸菜鱼', en: 'Fish with pickled vegetables', price: '22€', numPrice: 22, allergens: ['Fish', 'Soybeans'] },
+      { code: 'I3', cat: 'I', zh: '清蒸鲈鱼', en: 'Steamed sea bass', price: '25€', numPrice: 25, allergens: ['Fish', 'Soybeans', 'Gluten'] },
+      { code: 'I4', cat: 'I', zh: '金牌烤鱼', en: 'Grilled fish (house special)', price: '33€', numPrice: 33, rec: true, allergens: ['Fish', 'Soybeans', 'Peanuts', 'Sesame'] },
+      { code: 'I5', cat: 'I', zh: '椒盐鱼片', en: 'Fish fillet with salt & pepper', price: '13.8€', numPrice: 13.8, allergens: ['Fish', 'Gluten'] },
+      { code: 'I6', cat: 'I', zh: '糖醋鱼片', en: 'Sweet & sour fish fillet', price: '12€', numPrice: 12, allergens: ['Fish', 'Gluten', 'Eggs'] },
+      { code: 'I7', cat: 'I', zh: '爆炒鱿鱼须', en: 'Stir-fried squid tentacles', price: '17.8€', numPrice: 17.8, allergens: ['Molluscs / Fish', 'Soybeans'] },
+
+      // J - 虾类
+      { code: 'J1', cat: 'J', zh: '麻辣小龙虾', en: 'Spicy crayfish (Sichuan style)', price: '29€', numPrice: 29, allergens: ['Crustaceans', 'Soybeans'] },
+      { code: 'J2', cat: 'J', zh: '香辣虾', en: 'Spicy shrimp', price: '19€', numPrice: 19, allergens: ['Crustaceans', 'Soybeans'] },
+      { code: 'J3', cat: 'J', zh: '椒盐虾', en: 'Salt & pepper shrimp', price: '14€', numPrice: 14, allergens: ['Crustaceans', 'Gluten'] },
+      { code: 'J4', cat: 'J', zh: '菠萝虾', en: 'Shrimp with pineapple', price: '14€', numPrice: 14, allergens: ['Crustaceans', 'Gluten'] },
+      { code: 'J5', cat: 'J', zh: '青菜炒虾', en: 'Stir-fried shrimp with greens', price: '14€', numPrice: 14, allergens: ['Crustaceans', 'Soybeans'] },
+
+      // L - 干锅
+      { code: 'L1', cat: 'L', zh: '干锅肥肠', en: 'Pork intestines (wok dry)', price: '25€', numPrice: 25, allergens: ['Soybeans', 'Sesame'] },
+      { code: 'L2', cat: 'L', zh: '干锅牛肉', en: 'Beef (wok dry)', price: '25€', numPrice: 25, allergens: ['Soybeans', 'Sesame'] },
+      { code: 'L3', cat: 'L', zh: '干锅羊排', en: 'Lamb chops (wok dry)', price: '25€', numPrice: 25, allergens: ['Soybeans', 'Sesame'] },
+      { code: 'L4', cat: 'L', zh: '干锅鸡柳', en: 'Chicken strips (wok dry)', price: '25€', numPrice: 25, allergens: ['Soybeans', 'Sesame'] },
+      { code: 'L5', cat: 'L', zh: '干锅鱿鱼虾', en: 'Calamari & shrimp (wok dry)', price: '28€', numPrice: 28, allergens: ['Crustaceans', 'Molluscs / Fish', 'Soybeans'] },
+      { code: 'L6', cat: 'L', zh: '干锅香辣蟹', en: 'Spicy crab (wok dry)', price: '28€', numPrice: 28, allergens: ['Crustaceans', 'Soybeans'] },
+
+      // M - 素菜
+      { code: 'M1', cat: 'M', zh: '干煸豆角', en: 'Stir-fried green beans', price: '11.8€', numPrice: 11.8, allergens: ['Soybeans'] },
+      { code: 'M2', cat: 'M', zh: '炒什锦', en: 'Mixed vegetables', price: '11.8€', numPrice: 11.8, allergens: ['Soybeans'] },
+      { code: 'M3', cat: 'M', zh: '蒜蓉西兰花', en: 'Broccoli with garlic', price: '10.8€', numPrice: 10.8, allergens: [] },
+      { code: 'M4', cat: 'M', zh: '清炒上海青', en: 'Shanghai bok choy', price: '10.8€', numPrice: 10.8, allergens: [] },
+      { code: 'M5', cat: 'M', zh: '手撕包菜', en: 'Shredded cabbage', price: '10.8€', numPrice: 10.8, allergens: ['Soybeans'] },
+      { code: 'M6', cat: 'M', zh: '酸溜白菜', en: 'Chinese cabbage with vinegar', price: '10.8€', numPrice: 10.8, allergens: ['Soybeans'] },
+      { code: 'M7', cat: 'M', zh: '爆炒土豆丝', en: 'Stir-fried shredded potatoes', price: '10.8€', numPrice: 10.8, allergens: [] },
+      { code: 'M8', cat: 'M', zh: '煎鸡蛋饼', en: 'Omelette', price: '10.8€', numPrice: 10.8, allergens: ['Eggs'] },
+      { code: 'M9', cat: 'M', zh: '西红柿炒鸡蛋', en: 'Tomato & egg', price: '11.8€', numPrice: 11.8, allergens: ['Eggs'] },
+      { code: 'M10', cat: 'M', zh: '地三鲜', en: 'Eggplant, potato & pepper', price: '12€', numPrice: 12, allergens: ['Soybeans'] },
+      { code: 'M11', cat: 'M', zh: '老醋茄条', en: 'Eggplant with black vinegar', price: '11.8€', numPrice: 11.8, allergens: ['Soybeans', 'Gluten'] },
+      { code: 'M12', cat: 'M', zh: '麻婆豆腐', en: 'Mapo tofu', price: '11.8€', numPrice: 11.8, allergens: ['Soybeans', 'Gluten'] },
+      { code: 'M13', cat: 'M', zh: '豆腐煲', en: 'Braised tofu', price: '11.8€', numPrice: 11.8, allergens: ['Soybeans', 'Gluten'] },
+      { code: 'M14', cat: 'M', zh: '尖椒千豆腐', en: 'Dried tofu with chili', price: '12€', numPrice: 12, allergens: ['Soybeans'] },
+      { code: 'M15', cat: 'M', zh: '风味烧茄子', en: 'Roasted eggplant (house style)', price: '12.8€', numPrice: 12.8, allergens: ['Soybeans', 'Gluten'] },
+
+      // N - 炒面
+      { code: 'N1', cat: 'N', zh: '素菜炒面', en: 'Vegetable fried noodles', price: '7.8€', numPrice: 7.8, allergens: ['Gluten', 'Soybeans'] },
+      { code: 'N2', cat: 'N', zh: '牛肉炒面', en: 'Beef fried noodles', price: '11.8€', numPrice: 11.8, allergens: ['Gluten', 'Soybeans'] },
+      { code: 'N3', cat: 'N', zh: '鸡肉炒面', en: 'Chicken fried noodles', price: '10.8€', numPrice: 10.8, allergens: ['Gluten', 'Soybeans'] },
+      { code: 'N4', cat: 'N', zh: '虾炒面', en: 'Shrimp fried noodles', price: '12.8€', numPrice: 12.8, allergens: ['Gluten', 'Crustaceans', 'Soybeans'] },
+      { code: 'N5', cat: 'N', zh: '鸡排炒面', en: 'Chicken cutlet fried noodles', price: '12.8€', numPrice: 12.8, allergens: ['Gluten', 'Eggs', 'Soybeans'] },
+      { code: 'N6', cat: 'N', zh: '鸭炒面', en: 'Duck fried noodles', price: '14.8€', numPrice: 14.8, allergens: ['Gluten', 'Soybeans'] },
+      { code: 'N7', cat: 'N', zh: '干炒牛河', en: 'Beef chow fun', price: '12.8€', numPrice: 12.8, allergens: ['Soybeans', 'Gluten'] },
+
+      // O - 汤面
+      { code: 'O1', cat: 'O', zh: '牛肉汤面', en: 'Beef noodle soup', price: '12.8€', numPrice: 12.8, allergens: ['Gluten', 'Soybeans'] },
+      { code: 'O2', cat: 'O', zh: '羊肉羊杂汤面', en: 'Lamb & offal noodle soup', price: '13.8€', numPrice: 13.8, allergens: ['Gluten', 'Celery'] },
+      { code: 'O3', cat: 'O', zh: '烤鸭汤面', en: 'Roast duck noodle soup', price: '14.8€', numPrice: 14.8, allergens: ['Gluten', 'Soybeans'] },
+      { code: 'O4', cat: 'O', zh: '水饺汤面', en: 'Noodle soup with dumplings', price: '12.8€', numPrice: 12.8, allergens: ['Gluten', 'Soybeans'] },
+      { code: 'O5', cat: 'O', zh: '蔬菜汤面', en: 'Vegetable noodle soup', price: '11.8€', numPrice: 11.8, allergens: ['Gluten', 'Soybeans'] },
+      { code: 'O6', cat: 'O', zh: '炸酱面', en: 'Noodles with soybean sauce', price: '10.8€', numPrice: 10.8, allergens: ['Gluten', 'Soybeans'] },
+
+      // P - 越南拌米线
+      { code: 'P1', cat: 'P', zh: '牛肉', en: 'Beef Bo Bun', price: '11.8€', numPrice: 11.8, allergens: ['Peanuts', 'Fish', 'Soybeans'] },
+      { code: 'P2', cat: 'P', zh: '鸡肉', en: 'Chicken Bo Bun', price: '11.8€', numPrice: 11.8, allergens: ['Peanuts', 'Fish', 'Soybeans'] },
+      { code: 'P3', cat: 'P', zh: '虾仁', en: 'Shrimp Bo Bun', price: '12.8€', numPrice: 12.8, allergens: ['Crustaceans', 'Peanuts', 'Fish'] },
+      { code: 'P4', cat: 'P', zh: '炸鸡', en: 'Crispy chicken Bo Bun', price: '12.8€', numPrice: 12.8, allergens: ['Gluten', 'Peanuts', 'Fish'] },
+      { code: 'P5', cat: 'P', zh: '烤鸭', en: 'Roast duck Bo Bun', price: '14.8€', numPrice: 14.8, allergens: ['Peanuts', 'Fish', 'Soybeans'] },
+
+      // Q - 米饭
+      { code: 'Q1', cat: 'Q', zh: '米饭', en: 'Plain rice', price: '2€', numPrice: 2, allergens: [] },
+      { code: 'Q2', cat: 'Q', zh: '蛋炒饭', en: 'Egg fried rice', price: '7€', numPrice: 7, allergens: ['Eggs'] },
+      { code: 'Q3', cat: 'Q', zh: '辣味鸡肉炒饭', en: 'Spicy chicken fried rice', price: '10.8€', numPrice: 10.8, allergens: ['Eggs', 'Soybeans'] },
+      { code: 'Q4', cat: 'Q', zh: '炸鸡排炒饭', en: 'Chicken cutlet fried rice', price: '12.8€', numPrice: 12.8, allergens: ['Gluten', 'Eggs'] },
+      { code: 'Q5', cat: 'Q', zh: '虾炒饭', en: 'Shrimp fried rice', price: '12.8€', numPrice: 12.8, allergens: ['Crustaceans', 'Eggs'] },
+
+      // R - 风味小吃
+      { code: 'R1', cat: 'R', zh: '酥油饼', en: 'Flaky pancake', price: '5€', numPrice: 5, allergens: ['Gluten', 'Sesame'] },
+      { code: 'R2', cat: 'R', zh: '韭菜盒子', en: 'Chive pie', price: '6€', numPrice: 6, allergens: ['Gluten', 'Eggs'] },
+      { code: 'R3', cat: 'R', zh: '红烧肉肉夹馍', en: 'Braised pork burger', price: '7.8€', numPrice: 7.8, allergens: ['Gluten', 'Soybeans'] }
+    ];
+
+    // ==========================================
+    // 3. APPLICATION STATE & SYNC STATE
+    // ==========================================
+    const state = {
+      searchQuery: '',
+      selectedCategory: 'ALL',
+      onlyRecommended: false,
+      orderCart: {}, // { 'E1': 2, 'A6': 1 }
+      roomId: '',
+      syncMode: 'local', // 'local' | 'connecting' | 'connected' | 'reconnecting'
+      supabaseClient: null,
+      realtimeChannel: null
+    };
+
+    // ==========================================
+    // 4. DOM ELEMENTS
+    // ==========================================
+    const searchInput = document.getElementById('searchInput');
+    const clearSearchBtn = document.getElementById('clearSearchBtn');
+    const recFilterBtn = document.getElementById('recFilterBtn');
+    const allergenToggleBtn = document.getElementById('allergenToggleBtn');
+    const allergenQuickPanel = document.getElementById('allergenQuickPanel');
+    const closeAllergenPanel = document.getElementById('closeAllergenPanel');
+    const categoryTabs = document.getElementById('categoryTabs');
+    const menuContainer = document.getElementById('menuContainer');
+    const resultStatus = document.getElementById('resultStatus');
+    const resetAllFiltersBtn = document.getElementById('resetAllFiltersBtn');
+    const emptyState = document.getElementById('emptyState');
+    const emptyResetBtn = document.getElementById('emptyResetBtn');
+
+    // Order Elements
+    const orderBar = document.getElementById('orderBar');
+    const orderBadgeCount = document.getElementById('orderBadgeCount');
+    const orderTotalPrice = document.getElementById('orderTotalPrice');
+    const orderModal = document.getElementById('orderModal');
+    const orderItemsContainer = document.getElementById('orderItemsContainer');
+    const modalItemCount = document.getElementById('modalItemCount');
+    const modalTotalAmount = document.getElementById('modalTotalAmount');
+    const variablePriceNote = document.getElementById('variablePriceNote');
+
+    // Sync & Room Elements
+    const syncStatusDot = document.getElementById('syncStatusDot');
+    const syncStatusText = document.getElementById('syncStatusText');
+    const roomIdBadge = document.getElementById('roomIdBadge');
+    const settingsModal = document.getElementById('settingsModal');
+    const roomModal = document.getElementById('roomModal');
+    const confirmClearModal = document.getElementById('confirmClearModal');
+    const supabaseUrlInput = document.getElementById('supabaseUrlInput');
+    const supabaseKeyInput = document.getElementById('supabaseKeyInput');
+    const customRoomInput = document.getElementById('customRoomInput');
+
+    // ==========================================
+    // 5. INITIALIZATION & RENDER HELPERS
+    // ==========================================
+    function renderAllergenLegends() {
+      const html = ALLERGENS.map(a => `
+        <div class="flex items-center gap-1.5 px-2 py-1 rounded-lg border ${a.badgeClass}">
+          <span class="text-sm leading-none">${a.icon}</span>
+          <div class="leading-tight truncate">
+            <span class="font-bold">${a.zh}</span>
+            <span class="opacity-75 text-[10px] ml-0.5">${a.en}</span>
+          </div>
+        </div>
+      `).join('');
+      document.getElementById('allergenLegendTop').innerHTML = html;
+      document.getElementById('allergenLegendFooter').innerHTML = html;
+    }
+
+    function renderCategoryTabs() {
+      categoryTabs.innerHTML = CATEGORIES.map(cat => {
+        const isActive = state.selectedCategory === cat.id;
+        const activeClasses = isActive
+          ? 'bg-crimson-700 text-white border-crimson-700 shadow-xs font-semibold'
+          : 'bg-white text-slate-700 border-slate-200 hover:border-crimson-300 hover:bg-crimson-50/50 font-medium';
+        
+        const prefix = cat.id === 'ALL' ? '' : (cat.id === 'REC' ? '★ ' : `${cat.code} `);
+        return `
+          <button
+            type="button"
+            data-cat="${cat.id}"
+            class="cat-tab shrink-0 px-3 py-1.5 rounded-full text-xs sm:text-sm border transition cursor-pointer whitespace-nowrap ${activeClasses}"
+          >
+            ${prefix}${cat.zh} <span class="opacity-75 text-[11px] hidden sm:inline">${cat.en}</span>
+          </button>
+        `;
+      }).join('');
+
+      document.querySelectorAll('.cat-tab').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.selectedCategory = btn.dataset.cat;
+          if (state.selectedCategory === 'REC') {
+            state.onlyRecommended = false;
+            updateRecButtonUI();
+          }
+          renderCategoryTabs();
+          renderMenu();
+        });
+      });
+    }
+
+    function updateRecButtonUI() {
+      if (state.onlyRecommended) {
+        recFilterBtn.classList.remove('bg-white', 'text-crimson-800', 'border-crimson-200');
+        recFilterBtn.classList.add('bg-crimson-700', 'text-white', 'border-crimson-700', 'shadow-xs');
+      } else {
+        recFilterBtn.classList.add('bg-white', 'text-crimson-800', 'border-crimson-200');
+        recFilterBtn.classList.remove('bg-crimson-700', 'text-white', 'border-crimson-700', 'shadow-xs');
+      }
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+
+    function highlightMatch(text, query) {
+      if (!query) return escapeHtml(text);
+      const safeText = escapeHtml(text);
+      const escapedQuery = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const regex = new RegExp(`(${escapedQuery})`, 'gi');
+      return safeText.replace(regex, '<mark class="bg-gold-300/70 text-slate-950 rounded px-0.5 font-semibold">$1</mark>');
+    }
+
+    function createDishCard(item, query) {
+      const qty = state.orderCart[item.code] || 0;
+      const allergenBadges = item.allergens.map(al => {
+        const info = getAllergenInfo(al);
+        return `
+          <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium border ${info.badgeClass}" title="${info.labelZh} / ${info.labelEn}">
+            <span>${info.icon}</span>
+            <span>${info.labelZh}</span>
+          </span>
+        `;
+      }).join('');
+
+      const recBadge = item.rec
+        ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-crimson-50 text-crimson-700 border border-crimson-200">
+             <i class="fa-solid fa-star text-gold-500 text-[10px]"></i> 推荐
+           </span>`
+        : '';
+
+      const actionControls = qty === 0
+        ? `<button
+             type="button"
+             onclick="updateCart('${item.code}', 1)"
+             aria-label="添加 ${item.zh}"
+             class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-cream-100 hover:bg-crimson-700 text-crimson-800 hover:text-white border border-cream-200 hover:border-crimson-700 text-xs font-semibold transition cursor-pointer"
+           >
+             <i class="fa-solid fa-plus text-[11px]"></i>
+             <span>点菜</span>
+           </button>`
+        : `<div class="inline-flex items-center bg-crimson-700 text-white rounded-xl p-0.5 shadow-xs">
+             <button
+               type="button"
+               onclick="updateCart('${item.code}', -1)"
+               aria-label="减少 ${item.zh}"
+               class="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-crimson-800 transition cursor-pointer"
+             >
+               <i class="fa-solid fa-minus text-xs"></i>
+             </button>
+             <span class="px-2 text-xs font-bold min-w-[24px] text-center">${qty}</span>
+             <button
+               type="button"
+               onclick="updateCart('${item.code}', 1)"
+               aria-label="增加 ${item.zh}"
+               class="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-crimson-800 transition cursor-pointer"
+             >
+               <i class="fa-solid fa-plus text-xs"></i>
+             </button>
+           </div>`;
+
+      return `
+        <article class="bg-white rounded-2xl p-4 border border-cream-200/90 hover:border-crimson-300 shadow-2xs hover:shadow-md transition flex flex-col justify-between gap-3">
+          <div>
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="inline-block px-2 py-0.5 rounded-md bg-slate-900 text-gold-300 font-mono text-xs font-bold tracking-wide">
+                  ${highlightMatch(item.code, query)}
+                </span>
+                ${recBadge}
+              </div>
+              <div class="text-base sm:text-lg font-extrabold text-crimson-700 shrink-0 tabular-nums">
+                ${item.price === '-' ? '<span class="text-xs font-semibold text-slate-400 bg-slate-100 px-2 py-0.5 rounded">店内询价</span>' : escapeHtml(item.price)}
+              </div>
+            </div>
+
+            <h3 class="mt-2 font-serif text-base sm:text-lg font-bold text-slate-900 leading-snug">
+              ${highlightMatch(item.zh, query)}
+            </h3>
+            <p class="text-xs sm:text-sm text-slate-500 mt-0.5 leading-relaxed">
+              ${highlightMatch(item.en, query)}
+            </p>
+          </div>
+
+          <div class="pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2">
+            <div class="flex flex-wrap gap-1">
+              ${allergenBadges || '<span class="text-[11px] text-slate-400">无常见过敏原标注</span>'}
+            </div>
+            <div class="shrink-0">
+              ${actionControls}
+            </div>
+          </div>
+        </article>
+      `;
+    }
+
+    function renderMenu() {
+      const q = state.searchQuery.trim().toLowerCase();
+      const hasActiveFilter = q !== '' || state.selectedCategory !== 'ALL' || state.onlyRecommended;
+
+      resetAllFiltersBtn.classList.toggle('hidden', !hasActiveFilter);
+      clearSearchBtn.classList.toggle('hidden', q === '');
+
+      // Filter items
+      let filtered = MENU_ITEMS.filter(item => {
+        if (state.onlyRecommended && !item.rec) return false;
+        if (state.selectedCategory === 'REC' && !item.rec) return false;
+        if (state.selectedCategory !== 'ALL' && state.selectedCategory !== 'REC' && item.cat !== state.selectedCategory) {
+          return false;
+        }
+        if (q) {
+          const matchCode = item.code.toLowerCase().includes(q);
+          const matchZh = item.zh.toLowerCase().includes(q);
+          const matchEn = item.en.toLowerCase().includes(q);
+          return matchCode || matchZh || matchEn;
+        }
+        return true;
+      });
+
+      // Update status text
+      resultStatus.innerHTML = `共显示 <strong class="text-slate-800">${filtered.length}</strong> 道菜品`;
+
+      if (filtered.length === 0) {
+        menuContainer.innerHTML = '';
+        emptyState.classList.remove('hidden');
+        return;
+      }
+
+      emptyState.classList.add('hidden');
+
+      // Group rendering
+      let sectionsHtml = '';
+
+      if (state.selectedCategory === 'REC') {
+        // Sort by printed banner order
+        const sortedRecs = [...filtered].sort((a, b) => {
+          return RECOMMENDED_ORDER.indexOf(a.code) - RECOMMENDED_ORDER.indexOf(b.code);
+        });
+        sectionsHtml = `
+          <section>
+            <div class="flex items-center gap-2.5 mb-3.5 px-3.5 py-2.5 rounded-xl bg-gradient-to-r from-crimson-800 to-crimson-700 text-white shadow-xs">
+              <i class="fa-solid fa-star text-gold-400"></i>
+              <h2 class="font-serif text-base sm:text-lg font-bold">推荐菜 <span class="text-xs sm:text-sm font-sans font-medium text-gold-200 ml-1">NOS RECOMMENDATIONS</span></h2>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+              ${sortedRecs.map(item => createDishCard(item, state.searchQuery.trim())).join('')}
+            </div>
+          </section>
+        `;
+      } else {
+        // Group by actual category A -> R
+        const dishCategories = CATEGORIES.filter(c => c.id !== 'ALL' && c.id !== 'REC');
+        sectionsHtml = dishCategories.map(cat => {
+          const catItems = filtered.filter(item => item.cat === cat.id);
+          if (catItems.length === 0) return '';
+
+          return `
+            <section id="sec-${cat.id}" class="scroll-mt-32">
+              <div class="flex items-center justify-between mb-3.5 px-3.5 py-2.5 rounded-xl ${cat.accent} text-white shadow-xs">
+                <div class="flex items-center gap-2.5">
+                  <span class="w-7 h-7 rounded-lg bg-white/20 flex items-center justify-center font-bold text-sm">
+                    ${cat.code}
+                  </span>
+                  <h2 class="font-serif text-base sm:text-lg font-bold tracking-wide">
+                    ${cat.zh}
+                    <span class="text-xs sm:text-sm font-sans font-medium text-white/85 ml-1.5 uppercase">${cat.en}</span>
+                  </h2>
+                </div>
+                <span class="text-xs bg-black/20 px-2.5 py-0.5 rounded-full font-medium">${catItems.length} 道</span>
+              </div>
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                ${catItems.map(item => createDishCard(item, state.searchQuery.trim())).join('')}
+              </div>
+            </section>
+          `;
+        }).join('');
+      }
+
+      menuContainer.innerHTML = sectionsHtml;
+    }
+
+    // ==========================================
+    // 6. ORDER LIST / CART & REALTIME SYNC
+    // ==========================================
+    function generateShortRoomId() {
+      return Math.random().toString(36).substring(2, 6);
+    }
+
+    function initRoomId() {
+      const params = new URLSearchParams(window.location.search);
+      let room = params.get('room');
+      if (!room || !room.trim()) {
+        room = generateShortRoomId();
+        params.set('room', room);
+        if (window.location.protocol !== 'blob:') {
+          try {
+            const newUrl = `${window.location.pathname}?${params.toString()}`;
+            window.history.replaceState({}, '', newUrl);
+          } catch (e) {
+            // Ignore History API restrictions in sandboxed/blob environments
+          }
+        }
+      }
+      state.roomId = room.trim().slice(0, 20);
+      roomIdBadge.textContent = state.roomId;
+    }
+
+    function setSyncStatus(mode, text) {
+      state.syncMode = mode;
+      syncStatusText.textContent = text;
+      syncStatusDot.className = 'w-2 h-2 rounded-full';
+      if (mode === 'connected') {
+        syncStatusDot.classList.add('bg-emerald-400', 'animate-pulse');
+      } else if (mode === 'connecting' || mode === 'reconnecting') {
+        syncStatusDot.classList.add('bg-amber-400', 'animate-pulse');
+      } else {
+        syncStatusDot.classList.add('bg-slate-400');
+      }
+    }
+
+    function getActiveSupabaseCredentials() {
+      const savedUrl = localStorage.getItem(STORAGE_KEYS.sbUrl) || '';
+      const savedKey = localStorage.getItem(STORAGE_KEYS.sbKey) || '';
+      return {
+        url: (savedUrl || SUPABASE_CONFIG.url || '').trim(),
+        anonKey: (savedKey || SUPABASE_CONFIG.anonKey || '').trim()
+      };
+    }
+
+    function saveLocalCart() {
+      try {
+        localStorage.setItem(STORAGE_KEYS.localCartPrefix + state.roomId, JSON.stringify(state.orderCart));
+      } catch (e) {}
+    }
+
+    function loadLocalCart() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEYS.localCartPrefix + state.roomId);
+        state.orderCart = raw ? JSON.parse(raw) : {};
+      } catch (e) {
+        state.orderCart = {};
+      }
+      updateOrderUI();
+      renderMenu();
+      if (!orderModal.classList.contains('hidden')) renderOrderModal();
+    }
+
+    async function fetchRoomCartFromSupabase() {
+      if (!state.supabaseClient) return;
+      try {
+        const { data, error } = await state.supabaseClient
+          .from('room_items')
+          .select('dish_id, quantity')
+          .eq('room_id', state.roomId);
+
+        if (error) throw error;
+        const nextCart = {};
+        (data || []).forEach(row => {
+          if (row.quantity > 0) nextCart[row.dish_id] = row.quantity;
+        });
+        state.orderCart = nextCart;
+        updateOrderUI();
+        renderMenu();
+        if (!orderModal.classList.contains('hidden')) renderOrderModal();
+      } catch (err) {
+        showToast('拉取实时订单失败，请检查配置或网络', true);
+      }
+    }
+
+    async function teardownRealtime() {
+      if (state.realtimeChannel && state.supabaseClient) {
+        try {
+          await state.supabaseClient.removeChannel(state.realtimeChannel);
+        } catch (e) {}
+        state.realtimeChannel = null;
+      }
+    }
+
+    async function initSyncEngine() {
+      await teardownRealtime();
+      const { url, anonKey } = getActiveSupabaseCredentials();
+
+      if (!url || !anonKey || typeof window.supabase === 'undefined') {
+        state.supabaseClient = null;
+        setSyncStatus('local', '本地单机模式');
+        loadLocalCart();
+        return;
+      }
+
+      try {
+        setSyncStatus('connecting', '连接同步中...');
+        state.supabaseClient = window.supabase.createClient(url, anonKey);
+        await fetchRoomCartFromSupabase();
+
+        state.realtimeChannel = state.supabaseClient
+          .channel(`room-sync-${state.roomId}`)
+          .on(
+            'postgres_changes',
+            {
+              event: '*',
+              schema: 'public',
+              table: 'room_items',
+              filter: `room_id=eq.${state.roomId}`
+            },
+            payload => {
+              if (payload.eventType === 'DELETE') {
+                const oldDish = payload.old?.dish_id;
+                if (oldDish) delete state.orderCart[oldDish];
+              } else {
+                const row = payload.new;
+                if (row && row.dish_id) {
+                  if (row.quantity > 0) {
+                    state.orderCart[row.dish_id] = row.quantity;
+                  } else {
+                    delete state.orderCart[row.dish_id];
+                  }
+                }
+              }
+              updateOrderUI();
+              renderMenu();
+              if (!orderModal.classList.contains('hidden')) renderOrderModal();
+            }
+          )
+          .subscribe(status => {
+            if (status === 'SUBSCRIBED') {
+              setSyncStatus('connected', '实时同步中');
+            } else if (status === 'TIMED_OUT' || status === 'CHANNEL_ERROR' || status === 'CLOSED') {
+              setSyncStatus('reconnecting', '连接中断/重连中');
+            }
+          });
+      } catch (err) {
+        state.supabaseClient = null;
+        setSyncStatus('local', '连接失败 · 本地模式');
+        loadLocalCart();
+        showToast('Supabase 连接失败，已降级为本地模式', true);
+      }
+    }
+
+    window.updateCart = async function(code, delta) {
+      // 1. Optimistic UI update
+      const prevQty = state.orderCart[code] || 0;
+      const nextQty = Math.max(0, prevQty + delta);
+      if (nextQty <= 0) {
+        delete state.orderCart[code];
+      } else {
+        state.orderCart[code] = nextQty;
+      }
+      updateOrderUI();
+      renderMenu();
+      if (!orderModal.classList.contains('hidden')) {
+        renderOrderModal();
+      }
+
+      // 2. Local mode persistence
+      if (!state.supabaseClient) {
+        saveLocalCart();
+        return;
+      }
+
+      // 3. Atomic RPC update for concurrency safety
+      try {
+        const { error } = await state.supabaseClient.rpc('adjust_dish_qty', {
+          p_room_id: state.roomId,
+          p_dish_id: code,
+          p_delta: delta
+        });
+        if (error) throw error;
+      } catch (err) {
+        // Rollback optimistic update on failure
+        if (prevQty <= 0) {
+          delete state.orderCart[code];
+        } else {
+          state.orderCart[code] = prevQty;
+        }
+        updateOrderUI();
+        renderMenu();
+        if (!orderModal.classList.contains('hidden')) {
+          renderOrderModal();
+        }
+        showToast('同步失败，已回滚刚才的操作', true);
+      }
+    };
+
+    function updateOrderUI() {
+      const entries = Object.entries(state.orderCart);
+      let totalQty = 0;
+      let totalSum = 0;
+
+      entries.forEach(([code, qty]) => {
+        const dish = MENU_ITEMS.find(d => d.code === code);
+        if (dish) {
+          totalQty += qty;
+          totalSum += dish.numPrice * qty;
+        }
+      });
+
+      orderBadgeCount.textContent = totalQty;
+      orderTotalPrice.textContent = `${totalSum.toFixed(2).replace(/\.00$/, '')}€`;
+
+      if (totalQty > 0) {
+        orderBar.classList.remove('translate-y-28', 'opacity-0', 'pointer-events-none');
+      } else {
+        orderBar.classList.add('translate-y-28', 'opacity-0', 'pointer-events-none');
+      }
+    }
+
+    function renderOrderModal() {
+      const entries = Object.entries(state.orderCart);
+      if (entries.length === 0) {
+        orderItemsContainer.innerHTML = `
+          <div class="text-center py-10 text-slate-400">
+            <i class="fa-solid fa-basket-shopping text-3xl mb-2"></i>
+            <p class="text-sm">点菜清单还是空的，快去挑选喜欢的菜品吧！</p>
+          </div>
+        `;
+        modalItemCount.textContent = '0';
+        modalTotalAmount.textContent = '0€';
+        variablePriceNote.classList.add('hidden');
+        return;
+      }
+
+      let totalQty = 0;
+      let totalSum = 0;
+      let hasVariable = false;
+
+      orderItemsContainer.innerHTML = entries.map(([code, qty]) => {
+        const dish = MENU_ITEMS.find(d => d.code === code);
+        if (!dish) return '';
+        totalQty += qty;
+        totalSum += dish.numPrice * qty;
+        if (dish.price.includes('/') || dish.price === '-') hasVariable = true;
+
+        return `
+          <div class="flex items-center justify-between gap-3 p-3 rounded-xl bg-cream-50 border border-cream-200">
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-2">
+                <span class="px-1.5 py-0.5 rounded bg-slate-900 text-gold-300 font-mono text-xs font-bold">${dish.code}</span>
+                <span class="font-bold text-sm text-slate-900 truncate">${escapeHtml(dish.zh)}</span>
+              </div>
+              <div class="text-xs text-slate-500 truncate mt-0.5">${escapeHtml(dish.en)}</div>
+              <div class="text-xs font-bold text-crimson-700 mt-1">${dish.price}</div>
+            </div>
+            <div class="flex items-center bg-white border border-slate-200 rounded-xl p-0.5 shrink-0 shadow-2xs">
+              <button
+                type="button"
+                onclick="updateCart('${dish.code}', -1)"
+                class="w-7 h-7 flex items-center justify-center rounded-lg text-slate-600 hover:bg-crimson-50 hover:text-crimson-700 transition cursor-pointer"
+                aria-label="减少 ${escapeHtml(dish.zh)}"
+              >
+                <i class="fa-solid fa-minus text-xs"></i>
+              </button>
+              <span class="px-2 text-xs font-bold min-w-[24px] text-center">${qty}</span>
+              <button
+                type="button"
+                onclick="updateCart('${dish.code}', 1)"
+                class="w-7 h-7 flex items-center justify-center rounded-lg text-slate-600 hover:bg-crimson-50 hover:text-crimson-700 transition cursor-pointer"
+                aria-label="增加 ${escapeHtml(dish.zh)}"
+              >
+                <i class="fa-solid fa-plus text-xs"></i>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      modalItemCount.textContent = totalQty;
+      modalTotalAmount.textContent = `${totalSum.toFixed(2).replace(/\.00$/, '')}€`;
+      variablePriceNote.classList.toggle('hidden', !hasVariable);
+    }
+
+    function showToast(msg, isError = false) {
+      const toast = document.getElementById('toast');
+      const icon = document.getElementById('toastIcon');
+      document.getElementById('toastMessage').textContent = msg;
+      icon.className = isError
+        ? 'fa-solid fa-circle-exclamation text-rose-400'
+        : 'fa-solid fa-circle-check text-emerald-400';
+      toast.classList.remove('opacity-0');
+      setTimeout(() => {
+        toast.classList.add('opacity-0');
+      }, 2400);
+    }
+
+    function copyTextToClipboard(text, successMsg) {
+      const textArea = document.createElement('textarea');
+      textArea.value = text;
+      document.body.appendChild(textArea);
+      textArea.select();
+      try {
+        document.execCommand('copy');
+        showToast(successMsg);
+      } catch (err) {
+        showToast('复制失败，请手动复制', true);
+      }
+      document.body.removeChild(textArea);
+    }
+
+    // ==========================================
+    // 7. EVENT LISTENERS
+    // ==========================================
+    searchInput.addEventListener('input', e => {
+      state.searchQuery = e.target.value;
+      renderMenu();
+    });
+
+    clearSearchBtn.addEventListener('click', () => {
+      state.searchQuery = '';
+      searchInput.value = '';
+      searchInput.focus();
+      renderMenu();
+    });
+
+    recFilterBtn.addEventListener('click', () => {
+      state.onlyRecommended = !state.onlyRecommended;
+      if (state.onlyRecommended && state.selectedCategory === 'REC') {
+        state.selectedCategory = 'ALL';
+        renderCategoryTabs();
+      }
+      updateRecButtonUI();
+      renderMenu();
+    });
+
+    allergenToggleBtn.addEventListener('click', () => {
+      allergenQuickPanel.classList.toggle('hidden');
+    });
+
+    closeAllergenPanel.addEventListener('click', () => {
+      allergenQuickPanel.classList.add('hidden');
+    });
+
+    function resetAllFilters() {
+      state.searchQuery = '';
+      state.selectedCategory = 'ALL';
+      state.onlyRecommended = false;
+      searchInput.value = '';
+      updateRecButtonUI();
+      renderCategoryTabs();
+      renderMenu();
+    }
+
+    resetAllFiltersBtn.addEventListener('click', resetAllFilters);
+    emptyResetBtn.addEventListener('click', resetAllFilters);
+
+    // Order Modal Controls
+    function openOrderModal() {
+      renderOrderModal();
+      orderModal.classList.remove('hidden');
+    }
+    function closeOrderModal() {
+      orderModal.classList.add('hidden');
+    }
+
+    document.getElementById('openOrderDrawerBtn').addEventListener('click', openOrderModal);
+    document.getElementById('viewOrderBtn').addEventListener('click', openOrderModal);
+    document.getElementById('closeOrderModalBtn').addEventListener('click', closeOrderModal);
+    document.getElementById('orderModalBackdrop').addEventListener('click', closeOrderModal);
+
+    document.getElementById('clearOrderBtn').addEventListener('click', () => {
+      if (Object.keys(state.orderCart).length === 0) return;
+      document.getElementById('confirmClearRoomLabel').textContent = state.roomId;
+      confirmClearModal.classList.remove('hidden');
+    });
+
+    function closeConfirmClearModal() {
+      confirmClearModal.classList.add('hidden');
+    }
+    document.getElementById('cancelClearBtn').addEventListener('click', closeConfirmClearModal);
+    document.getElementById('confirmClearBackdrop').addEventListener('click', closeConfirmClearModal);
+
+    document.getElementById('confirmClearBtn').addEventListener('click', async () => {
+      closeConfirmClearModal();
+      const backupCart = { ...state.orderCart };
+      state.orderCart = {};
+      updateOrderUI();
+      renderMenu();
+      renderOrderModal();
+      closeOrderModal();
+
+      if (!state.supabaseClient) {
+        saveLocalCart();
+        showToast('已清空当前桌点菜清单');
+        return;
+      }
+
+      try {
+        const { error } = await state.supabaseClient.rpc('clear_room_items', {
+          p_room_id: state.roomId
+        });
+        if (error) {
+          // Fallback if clear_room_items RPC was not created
+          const fallback = await state.supabaseClient
+            .from('room_items')
+            .delete()
+            .eq('room_id', state.roomId);
+          if (fallback.error) throw fallback.error;
+        }
+        showToast('已清空并同步给同桌所有设备');
+      } catch (err) {
+        state.orderCart = backupCart;
+        updateOrderUI();
+        renderMenu();
+        showToast('清空失败，请检查网络或权限', true);
+      }
+    });
+
+    document.getElementById('copyOrderBtn').addEventListener('click', () => {
+      const entries = Object.entries(state.orderCart);
+      if (entries.length === 0) return;
+
+      const lines = [`【面对面中餐厅 tête à tête 点菜清单 - 房间: ${state.roomId}】`];
+      let total = 0;
+      entries.forEach(([code, qty]) => {
+        const d = MENU_ITEMS.find(item => item.code === code);
+        if (d) {
+          lines.push(`• [${d.code}] ${d.zh} (${d.en}) x${qty} — ${d.price}`);
+          total += d.numPrice * qty;
+        }
+      });
+      lines.push(`预估总计: ${total.toFixed(2).replace(/\.00$/, '')}€`);
+      copyTextToClipboard(lines.join('\n'), '点菜清单已复制到剪贴板！');
+    });
+
+    // Settings & SQL Modal Controls
+    document.getElementById('sqlPreview').textContent = SETUP_SQL;
+    document.getElementById('openSettingsBtn').addEventListener('click', () => {
+      const creds = getActiveSupabaseCredentials();
+      supabaseUrlInput.value = creds.url;
+      supabaseKeyInput.value = creds.anonKey;
+      settingsModal.classList.remove('hidden');
+    });
+    function closeSettingsModal() {
+      settingsModal.classList.add('hidden');
+    }
+    document.getElementById('closeSettingsBtn').addEventListener('click', closeSettingsModal);
+    document.getElementById('settingsBackdrop').addEventListener('click', closeSettingsModal);
+
+    document.getElementById('saveSupabaseBtn').addEventListener('click', async () => {
+      const url = supabaseUrlInput.value.trim();
+      const key = supabaseKeyInput.value.trim();
+      if (!url || !key) {
+        showToast('请同时填写 Project URL 和 Anon Key', true);
+        return;
+      }
+      localStorage.setItem(STORAGE_KEYS.sbUrl, url);
+      localStorage.setItem(STORAGE_KEYS.sbKey, key);
+      closeSettingsModal();
+      await initSyncEngine();
+      showToast('已保存配置并尝试连接同步');
+    });
+
+    document.getElementById('clearSupabaseBtn').addEventListener('click', async () => {
+      localStorage.removeItem(STORAGE_KEYS.sbUrl);
+      localStorage.removeItem(STORAGE_KEYS.sbKey);
+      supabaseUrlInput.value = '';
+      supabaseKeyInput.value = '';
+      closeSettingsModal();
+      await initSyncEngine();
+      showToast('已切回本地单机模式');
+    });
+
+    document.getElementById('copySqlBtn').addEventListener('click', () => {
+      copyTextToClipboard(SETUP_SQL, '建表与 RPC SQL 已复制！');
+    });
+
+    // Room Switch & Invite Controls
+    document.getElementById('copyInviteBtn').addEventListener('click', () => {
+      copyTextToClipboard(window.location.href, `已复制房间 ${state.roomId} 邀请链接！`);
+    });
+
+    document.getElementById('switchRoomBtn').addEventListener('click', () => {
+      customRoomInput.value = state.roomId;
+      roomModal.classList.remove('hidden');
+    });
+    function closeRoomModal() {
+      roomModal.classList.add('hidden');
+    }
+    document.getElementById('closeRoomBtn').addEventListener('click', closeRoomModal);
+    document.getElementById('roomBackdrop').addEventListener('click', closeRoomModal);
+
+    document.getElementById('randomRoomBtn').addEventListener('click', () => {
+      customRoomInput.value = generateShortRoomId();
+    });
+
+    document.getElementById('confirmRoomBtn').addEventListener('click', async () => {
+      const nextRoom = customRoomInput.value.trim().slice(0, 20);
+      if (!nextRoom) {
+        showToast('请输入有效的房间号或桌号', true);
+        return;
+      }
+      if (window.location.protocol !== 'blob:') {
+        try {
+          const params = new URLSearchParams(window.location.search);
+          params.set('room', nextRoom);
+          window.history.replaceState({}, '', `${window.location.pathname}?${params.toString()}`);
+        } catch (e) {
+          // Ignore History API restrictions in sandboxed/blob environments
+        }
+      }
+      state.roomId = nextRoom;
+      roomIdBadge.textContent = state.roomId;
+      closeRoomModal();
+      await initSyncEngine();
+      showToast(`已切换至房间 ${state.roomId}`);
+    });
+
+    // Reconnect / Resync fallback when coming back online or tab becomes visible
+    window.addEventListener('online', () => {
+      if (state.supabaseClient) {
+        setSyncStatus('reconnecting', '网络恢复，重新同步...');
+        fetchRoomCartFromSupabase().then(() => setSyncStatus('connected', '实时同步中'));
+      }
+    });
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && state.supabaseClient) {
+        fetchRoomCartFromSupabase();
+      }
+    });
+
+    // Boot Application
+    initRoomId();
+    renderAllergenLegends();
+    renderCategoryTabs();
+    renderMenu();
+    initSyncEngine();
+  </script>
+</body>
+</html>
